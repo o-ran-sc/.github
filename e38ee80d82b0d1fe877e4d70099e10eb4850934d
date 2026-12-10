@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "3b305a93_710327c3",
+        "filename": ".github/zizmor.yml",
+        "patchSetId": 1
+      },
+      "lineNbr": 30,
+      "author": {
+        "id": 1001460
+      },
+      "writtenOn": "2026-12-10T18:38:35Z",
+      "side": 1,
+      "message": "The effect of this allow list is repository-wide, which means a future workflow could reference one of those keys outside an environment without an audit flagging it. Instead you can use an inline exception like \"# zizmor: ignore[secrets-outside-env]\" next to each call of the keys you want to exempt and it will cover only the job containing the inline exception.\n\nexample:\n```\n-          key: ${{ secrets.GERRIT_SSH_BYPASSABLE_PRIVKEY }}\n+          key: ${{ secrets.GERRIT_SSH_BYPASSABLE_PRIVKEY }} # zizmor: ignore[secrets-outside-env]\n```",
+      "revId": "e38ee80d82b0d1fe877e4d70099e10eb4850934d",
+      "serverId": "84e4e190-e623-4c37-9eda-58b1937c1b53"
+    }
+  ]
+}
