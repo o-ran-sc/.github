@@ -52,12 +52,18 @@ concurrency:
   group: required-verify-${{ github.workflow }}-${{ github.event.inputs.GERRIT_BRANCH }}-${{ github.event.inputs.GERRIT_CHANGE_ID || github.run_id }}
   cancel-in-progress: true
 
+# Grant nothing by default; each job below asks for what it needs.
+permissions: {}
+
 # Votes as the required identity. The All-Projects submit requirement names
 # this account explicitly, so its vote cannot be stripped to unblock a change.
 # Only checks that must never be bypassed belong here; everything else goes in
 # gerrit-required-bypassable-verify.yaml.
 jobs:
   prepare:
+    name: Clear vote
+    # Votes travel to Gerrit over SSH, so GITHUB_TOKEN needs no scopes.
+    permissions: {}
     runs-on: ubuntu-latest
     steps:
       - name: Clear votes
@@ -66,7 +72,8 @@ jobs:
         with:
           host: ${{ vars.GERRIT_SERVER }}
           username: ${{ vars.GERRIT_SSH_REQUIRED_USER }}
-          key: ${{ secrets.GERRIT_SSH_REQUIRED_PRIVKEY }}
+          # yamllint disable-line rule:line-length
+          key: ${{ secrets.GERRIT_SSH_REQUIRED_PRIVKEY }}  # zizmor: ignore[secrets-outside-env]
           known_hosts: ${{ vars.GERRIT_KNOWN_HOSTS }}
           gerrit-change-number: ${{ inputs.GERRIT_CHANGE_NUMBER }}
           gerrit-patchset-number: ${{ inputs.GERRIT_PATCHSET_NUMBER }}
@@ -75,6 +82,8 @@ jobs:
         run: sleep 10s
 
   change-isolation-verify:
+    permissions:
+      contents: read
     needs: prepare
     # yamllint disable-line rule:line-length
     uses: lfit/releng-reusable-workflows/.github/workflows/gerrit-compose-required-change-isolation-verify.yaml@a3c4d8f99fe87e0f434b78fec69f34a74098565a  # v0.13.0
@@ -91,6 +100,10 @@ jobs:
       TARGET_REPO: ${{ inputs.TARGET_REPO }}
 
   vote:
+    name: Set vote
+    # The vote itself goes to Gerrit over SSH.
+    permissions:
+      actions: read  # workflow-conclusion reads this run's jobs
     if: ${{ always() }}
     needs: [prepare, change-isolation-verify]
     runs-on: ubuntu-latest
@@ -103,7 +116,8 @@ jobs:
         with:
           host: ${{ vars.GERRIT_SERVER }}
           username: ${{ vars.GERRIT_SSH_REQUIRED_USER }}
-          key: ${{ secrets.GERRIT_SSH_REQUIRED_PRIVKEY }}
+          # yamllint disable-line rule:line-length
+          key: ${{ secrets.GERRIT_SSH_REQUIRED_PRIVKEY }}  # zizmor: ignore[secrets-outside-env]
           known_hosts: ${{ vars.GERRIT_KNOWN_HOSTS }}
           gerrit-change-number: ${{ inputs.GERRIT_CHANGE_NUMBER }}
           gerrit-patchset-number: ${{ inputs.GERRIT_PATCHSET_NUMBER }}

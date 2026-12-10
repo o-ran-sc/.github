@@ -47,8 +47,14 @@ concurrency:
   group: ${{ github.event.inputs.GERRIT_CHANGE_ID }}-${{ github.event.inputs.GERRIT_CHANGE_ID || github.run_id }}
   cancel-in-progress: true
 
+# Grant nothing by default; each job below asks for what it needs.
+permissions: {}
+
 jobs:
   clear-vote:
+    name: Clear vote
+    # Votes travel to Gerrit over SSH, so GITHUB_TOKEN needs no scopes.
+    permissions: {}
     runs-on: ubuntu-latest
     steps:
       - name: Clear votes
@@ -57,7 +63,8 @@ jobs:
         with:
           host: ${{ vars.GERRIT_SERVER }}
           username: ${{ vars.GERRIT_SSH_USER }}
-          key: ${{ secrets.GERRIT_SSH_PRIVKEY }}
+          # yamllint disable-line rule:line-length
+          key: ${{ secrets.GERRIT_SSH_PRIVKEY }}  # zizmor: ignore[secrets-outside-env]
           known_hosts: ${{ vars.GERRIT_KNOWN_HOSTS }}
           gerrit-change-number: ${{ inputs.GERRIT_CHANGE_NUMBER }}
           gerrit-patchset-number: ${{ inputs.GERRIT_PATCHSET_NUMBER }}
@@ -66,6 +73,8 @@ jobs:
         run: sleep 10s
 
   repo-linting:
+    permissions:
+      contents: read
     needs: clear-vote
     # Delegate actionlint + pre-commit to the shared reusable workflow so the
     # checks are maintained centrally in lfit/releng-reusable-workflows.
@@ -83,6 +92,10 @@ jobs:
       GERRIT_REFSPEC: ${{ inputs.GERRIT_REFSPEC }}
 
   vote:
+    name: Set vote
+    # The vote itself goes to Gerrit over SSH.
+    permissions:
+      actions: read  # workflow-conclusion reads this run's jobs
     if: ${{ always() }}
     needs: [clear-vote, repo-linting]
     runs-on: ubuntu-latest
@@ -95,7 +108,8 @@ jobs:
         with:
           host: ${{ vars.GERRIT_SERVER }}
           username: ${{ vars.GERRIT_SSH_USER }}
-          key: ${{ secrets.GERRIT_SSH_PRIVKEY }}
+          # yamllint disable-line rule:line-length
+          key: ${{ secrets.GERRIT_SSH_PRIVKEY }}  # zizmor: ignore[secrets-outside-env]
           known_hosts: ${{ vars.GERRIT_KNOWN_HOSTS }}
           gerrit-change-number: ${{ inputs.GERRIT_CHANGE_NUMBER }}
           gerrit-patchset-number: ${{ inputs.GERRIT_PATCHSET_NUMBER }}
